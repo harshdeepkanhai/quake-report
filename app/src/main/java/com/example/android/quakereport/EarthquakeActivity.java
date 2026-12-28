@@ -15,186 +15,115 @@
  */
 package com.example.android.quakereport;
 
-import android.app.LoaderManager;
-import android.app.LoaderManager.LoaderCallbacks;
-import android.content.Context;
+import android.content.ActivityNotFoundException;
 import android.content.Intent;
-import android.content.Loader;
 import android.content.SharedPreferences;
-import android.net.ConnectivityManager;
-import android.net.NetworkInfo;
 import android.net.Uri;
 import android.os.Bundle;
-import android.preference.PreferenceManager;
-import android.support.v7.app.AppCompatActivity;
 import android.view.Menu;
 import android.view.MenuItem;
-import android.view.View;
-import android.widget.AdapterView;
 import android.widget.ListView;
 import android.widget.TextView;
+import android.widget.Toast;
 
-import java.util.ArrayList;
-import java.util.List;
+import androidx.appcompat.app.AppCompatActivity;
+import androidx.lifecycle.ViewModelProvider;
+import androidx.preference.PreferenceManager;
+import androidx.swiperefreshlayout.widget.SwipeRefreshLayout;
 
-public class EarthquakeActivity extends AppCompatActivity
-        implements LoaderCallbacks<List<Earthquake>>,
-        SharedPreferences.OnSharedPreferenceChangeListener {
+/**
+ * Shows a list of recent earthquakes. Tapping one opens its USGS page.
+ */
+public class EarthquakeActivity extends AppCompatActivity {
 
-    private static final String LOG_TAG = EarthquakeActivity.class.getName();
-
-    /** URL for earthquake data from the USGS dataset */
+    // Must be HTTPS: USGS redirects HTTP, and HttpURLConnection won't follow that redirect.
     private static final String USGS_REQUEST_URL =
-            "http://earthquake.usgs.gov/fdsnws/event/1/query";
+            "https://earthquake.usgs.gov/fdsnws/event/1/query";
+    private static final String USGS_HOST = "earthquake.usgs.gov";
+    private static final String RESULT_LIMIT = "10";
 
-    /**
-     * Constant value for the earthquake loader ID. We can choose any integer.
-     * This really only comes into play if you're using multiple loaders.
-     */
-    private static final int EARTHQUAKE_LOADER_ID = 1;
-
-    /** Adapter for the list of earthquakes */
+    private EarthquakeViewModel mViewModel;
     private EarthquakeAdapter mAdapter;
-
-    /** TextView that is displayed when the list is empty */
     private TextView mEmptyStateTextView;
+    private SwipeRefreshLayout mSwipeRefreshLayout;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.earthquake_activity);
 
-        // Find a reference to the {@link ListView} in the layout
-        ListView earthquakeListView = (ListView) findViewById(R.id.list);
+        mAdapter = new EarthquakeAdapter(this);
+        mEmptyStateTextView = findViewById(R.id.empty_view);
 
-        mEmptyStateTextView = (TextView) findViewById(R.id.empty_view);
-        earthquakeListView.setEmptyView(mEmptyStateTextView);
+        ListView listView = findViewById(R.id.list);
+        listView.setEmptyView(mEmptyStateTextView);
+        listView.setAdapter(mAdapter);
+        listView.setOnItemClickListener((parent, view, position, id) ->
+                openDetails(mAdapter.getItem(position)));
 
-        // Create a new adapter that takes an empty list of earthquakes as input
-        mAdapter = new EarthquakeAdapter(this, new ArrayList<Earthquake>());
+        mViewModel = new ViewModelProvider(this).get(EarthquakeViewModel.class);
 
-        // Set the adapter on the {@link ListView}
-        // so the list can be populated in the user interface
-        earthquakeListView.setAdapter(mAdapter);
+        mSwipeRefreshLayout = findViewById(R.id.swipe_refresh);
+        mSwipeRefreshLayout.setColorSchemeResources(R.color.colorAccent);
+        // The list isn't a direct child, so say when it can still scroll up.
+        mSwipeRefreshLayout.setOnChildScrollUpCallback((parent, child) ->
+                listView.canScrollVertically(-1));
+        mSwipeRefreshLayout.setOnRefreshListener(() -> mViewModel.load(buildRequestUrl()));
 
-        // Obtain a reference to the SharedPreferences file for this app
-        SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(this);
-        // And register to be notified of preference changes
-        // So we know when the user has adjusted the query settings
-        prefs.registerOnSharedPreferenceChangeListener(this);
+        mViewModel.getState().observe(this, this::render);
+    }
 
-        // Set an item click listener on the ListView, which sends an intent to a web browser
-        // to open a website with more information about the selected earthquake.
-        earthquakeListView.setOnItemClickListener(new AdapterView.OnItemClickListener() {
-            @Override
-            public void onItemClick(AdapterView<?> adapterView, View view, int position, long l) {
-                // Find the current earthquake that was clicked on
-                Earthquake currentEarthquake = mAdapter.getItem(position);
+    @Override
+    protected void onStart() {
+        super.onStart();
+        // Also picks up changes made in the settings screen, because they change the URL.
+        mViewModel.loadIfNeeded(buildRequestUrl());
+    }
 
-                // Convert the String URL into a URI object (to pass into the Intent constructor)
-                Uri earthquakeUri = Uri.parse(currentEarthquake.getUrl());
-
-                // Create a new intent to view the earthquake URI
-                Intent websiteIntent = new Intent(Intent.ACTION_VIEW, earthquakeUri);
-
-                // Send the intent to launch a new activity
-                startActivity(websiteIntent);
-            }
-        });
-
-        // Get a reference to the ConnectivityManager to check state of network connectivity
-        ConnectivityManager connMgr = (ConnectivityManager)
-                getSystemService(Context.CONNECTIVITY_SERVICE);
-
-        // Get details on the currently active default data network
-        NetworkInfo networkInfo = connMgr.getActiveNetworkInfo();
-
-        // If there is a network connection, fetch data
-        if (networkInfo != null && networkInfo.isConnected()) {
-            // Get a reference to the LoaderManager, in order to interact with loaders.
-            LoaderManager loaderManager = getLoaderManager();
-
-            // Initialize the loader. Pass in the int ID constant defined above and pass in null for
-            // the bundle. Pass in this activity for the LoaderCallbacks parameter (which is valid
-            // because this activity implements the LoaderCallbacks interface).
-            loaderManager.initLoader(EARTHQUAKE_LOADER_ID, null, this);
+    private void render(EarthquakeViewModel.State state) {
+        mSwipeRefreshLayout.setRefreshing(state.loading);
+        if (state.emptyMessage == 0) {
+            mEmptyStateTextView.setText(null);
         } else {
-            // Otherwise, display error
-            // First, hide loading indicator so error message will be visible
-            View loadingIndicator = findViewById(R.id.loading_indicator);
-            loadingIndicator.setVisibility(View.GONE);
-
-            // Update empty state with no connection error message
-            mEmptyStateTextView.setText(R.string.no_internet_connection);
+            mEmptyStateTextView.setText(state.emptyMessage);
         }
+        mAdapter.setEarthquakes(state.earthquakes);
     }
 
-    @Override
-    public void onSharedPreferenceChanged(SharedPreferences prefs, String key) {
-        if (key.equals(getString(R.string.settings_min_magnitude_key)) ||
-                key.equals(getString(R.string.settings_order_by_key))){
-            // Clear the ListView as a new query will be kicked off
-            mAdapter.clear();
-
-            // Hide the empty state text view as the loading indicator will be displayed
-            mEmptyStateTextView.setVisibility(View.GONE);
-
-            // Show the loading indicator while new data is being fetched
-            View loadingIndicator = findViewById(R.id.loading_indicator);
-            loadingIndicator.setVisibility(View.VISIBLE);
-
-            // Restart the loader to requery the USGS as the query settings have been updated
-            getLoaderManager().restartLoader(EARTHQUAKE_LOADER_ID, null, this);
+    private String buildRequestUrl() {
+        SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(this);
+        String defaultMagnitude = getString(R.string.settings_min_magnitude_default);
+        String minMagnitude = prefs.getString(
+                getString(R.string.settings_min_magnitude_key), defaultMagnitude);
+        if (!QueryUtils.isValidMinMagnitude(minMagnitude)) {
+            // Saved by an older version, which accepted any text.
+            minMagnitude = defaultMagnitude;
         }
-    }
-
-    @Override
-    public Loader<List<Earthquake>> onCreateLoader(int i, Bundle bundle) {
-
-        SharedPreferences sharedPrefs = PreferenceManager.getDefaultSharedPreferences(this);
-        String minMagnitude = sharedPrefs.getString(
-                getString(R.string.settings_min_magnitude_key),
-                getString(R.string.settings_min_magnitude_default));
-
-        String orderBy = sharedPrefs.getString(
+        String orderBy = prefs.getString(
                 getString(R.string.settings_order_by_key),
-                getString(R.string.settings_order_by_default)
-        );
+                getString(R.string.settings_order_by_default));
 
-        Uri baseUri = Uri.parse(USGS_REQUEST_URL);
-        Uri.Builder uriBuilder = baseUri.buildUpon();
-
-        uriBuilder.appendQueryParameter("format", "geojson");
-        uriBuilder.appendQueryParameter("limit", "10");
-        uriBuilder.appendQueryParameter("minmag", minMagnitude);
-        uriBuilder.appendQueryParameter("orderby", orderBy);
-
-        return new EarthquakeLoader(this, uriBuilder.toString());
+        return Uri.parse(USGS_REQUEST_URL).buildUpon()
+                .appendQueryParameter("format", "geojson")
+                .appendQueryParameter("limit", RESULT_LIMIT)
+                .appendQueryParameter("minmag", minMagnitude)
+                .appendQueryParameter("orderby", orderBy)
+                .build()
+                .toString();
     }
 
-    @Override
-    public void onLoadFinished(Loader<List<Earthquake>> loader, List<Earthquake> earthquakes) {
-        // Hide loading indicator because the data has been loaded
-        View loadingIndicator = findViewById(R.id.loading_indicator);
-        loadingIndicator.setVisibility(View.GONE);
-
-        // Set empty state text to display "No earthquakes found."
-        mEmptyStateTextView.setText(R.string.no_earthquakes);
-
-        // Clear the adapter of previous earthquake data
-        mAdapter.clear();
-
-        // If there is a valid list of {@link Earthquake}s, then add them to the adapter's
-        // data set. This will trigger the ListView to update.
-        if (earthquakes != null && !earthquakes.isEmpty()) {
-            mAdapter.addAll(earthquakes);
+    /** Opens the earthquake's web page, but only if the link really points to USGS. */
+    private void openDetails(Earthquake earthquake) {
+        Uri uri = Uri.parse(earthquake.getUrl());
+        if ("https".equals(uri.getScheme()) && USGS_HOST.equals(uri.getHost())) {
+            try {
+                startActivity(new Intent(Intent.ACTION_VIEW, uri));
+                return;
+            } catch (ActivityNotFoundException e) {
+                // No browser installed. Fall through to the message.
+            }
         }
-    }
-
-    @Override
-    public void onLoaderReset(Loader<List<Earthquake>> loader) {
-        // Loader reset, so we can clear out our existing data.
-        mAdapter.clear();
+        Toast.makeText(this, R.string.cannot_open_details, Toast.LENGTH_SHORT).show();
     }
 
     @Override
@@ -206,9 +135,12 @@ public class EarthquakeActivity extends AppCompatActivity
     @Override
     public boolean onOptionsItemSelected(MenuItem item) {
         int id = item.getItemId();
+        if (id == R.id.action_refresh) {
+            mViewModel.load(buildRequestUrl());
+            return true;
+        }
         if (id == R.id.action_settings) {
-            Intent settingsIntent = new Intent(this, SettingsActivity.class);
-            startActivity(settingsIntent);
+            startActivity(new Intent(this, SettingsActivity.class));
             return true;
         }
         return super.onOptionsItemSelected(item);

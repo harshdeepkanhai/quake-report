@@ -6,27 +6,39 @@ from the U.S. Geological Survey (USGS) organization.
 
 Used in a Udacity course in the Beginning Android Nanodegree.
 
-More info on the USGS Earthquake API available at:
-http://earthquake.usgs.gov/fdsnws/event/1/
+Features:
+
+- Shows up to 10 earthquakes from the last 30 days, with magnitude, place, date and time.
+- Filter by minimum magnitude, and sort by magnitude or most recent, in Settings.
+- Tap an earthquake to open its USGS page.
+- Pull down, or use the Refresh menu item, to reload.
+
+More info on the USGS Earthquake API is available at:
+https://earthquake.usgs.gov/fdsnws/event/1/
 
 Pre-requisites
 --------------
 
-- Android SDK v23
-- Android Build Tools v23.0.2
-- Android Support Repository v23.3.0
+- Android Studio Rabbit 2 (2026.2.2) or newer
+- Android SDK Platform 37 and Build Tools 36.0.0
+- JDK 17 or newer, if you build from the command line
+- An emulator or device with Android 7.0 (API 24) or newer
 
 Getting Started
 ---------------
 
-This sample uses the Gradle build system. To build this project, use the
-"gradlew build" command or use "Import Project" in Android Studio.
+Open the project folder in Android Studio, wait for the Gradle sync, then press Run.
+
+From the command line, on Windows (use `./gradlew` on macOS and Linux):
+
+    gradlew.bat assembleDebug
+    gradlew.bat testDebugUnitTest
+    gradlew.bat lintDebug
 
 Support
 -------
 
-- Google+ Community: https://plus.google.com/communities/105153134372062985968
-- Stack Overflow: http://stackoverflow.com/questions/tagged/android
+- Stack Overflow: https://stackoverflow.com/questions/tagged/android
 
 Patches are encouraged, and may be submitted by forking this project and
 submitting a pull request through GitHub. Please see CONTRIBUTING.md for more details.
