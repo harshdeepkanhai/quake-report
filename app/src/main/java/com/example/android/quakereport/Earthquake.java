@@ -16,62 +16,60 @@
 package com.example.android.quakereport;
 
 /**
- * An {@link Earthquake} object contains information related to a single earthquake.
+ * Immutable details of a single earthquake.
  */
-public class Earthquake {
+public final class Earthquake {
 
-    /** Magnitude of the earthquake */
-    private double mMagnitude;
+    /** Separates the offset from the place name, as in "5 km N of Cairo, Egypt". */
+    private static final String LOCATION_SEPARATOR = " of ";
 
-    /** Location of the earthquake */
-    private String mLocation;
-
-    /** Time of the earthquake */
-    private long mTimeInMilliseconds;
-
-    /** Website URL of the earthquake */
-    private String mUrl;
+    private final double mMagnitude;
+    private final String mLocationOffset;
+    private final String mPrimaryLocation;
+    private final long mTimeInMilliseconds;
+    private final String mUrl;
 
     /**
-     * Constructs a new {@link Earthquake} object.
-     *
-     * @param magnitude is the magnitude (size) of the earthquake
-     * @param location is the location where the earthquake happened
-     * @param timeInMilliseconds is the time in milliseconds (from the Epoch) when the
-     *                           earthquake happened
-     * @param url is the website URL to find more details about the earthquake
+     * @param magnitude          size of the earthquake
+     * @param location           place description, e.g. "5 km N of Cairo, Egypt"
+     * @param timeInMilliseconds when it happened, in milliseconds since the Epoch
+     * @param url                USGS page with more details
      */
     public Earthquake(double magnitude, String location, long timeInMilliseconds, String url) {
         mMagnitude = magnitude;
-        mLocation = location;
         mTimeInMilliseconds = timeInMilliseconds;
         mUrl = url;
+
+        // Split on the first separator only, so "9 km W of Isle of Man" keeps its full place name.
+        int separator = location.indexOf(LOCATION_SEPARATOR);
+        if (separator >= 0) {
+            int placeStart = separator + LOCATION_SEPARATOR.length();
+            mLocationOffset = location.substring(0, placeStart).trim();
+            mPrimaryLocation = location.substring(placeStart);
+        } else {
+            mLocationOffset = null;
+            mPrimaryLocation = location;
+        }
     }
 
-    /**
-     * Returns the magnitude of the earthquake.
-     */
     public double getMagnitude() {
         return mMagnitude;
     }
 
-    /**
-     * Returns the location of the earthquake.
-     */
-    public String getLocation() {
-        return mLocation;
+    /** Returns the offset, e.g. "5 km N of", or null if the location has none. */
+    public String getLocationOffset() {
+        return mLocationOffset;
     }
 
-    /**
-     * Returns the time of the earthquake.
-     */
+    /** Returns the place name without the offset, e.g. "Cairo, Egypt". */
+    public String getPrimaryLocation() {
+        return mPrimaryLocation;
+    }
+
     public long getTimeInMilliseconds() {
         return mTimeInMilliseconds;
     }
 
-    /**
-     * Returns the website URL to find more information about the earthquake.
-     */
     public String getUrl() {
         return mUrl;
     }

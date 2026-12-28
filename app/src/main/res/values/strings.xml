@@ -27,6 +27,15 @@
     <!-- Error message when there is no internet connectivity [CHAR LIMIT=NONE] -->
     <string name="no_internet_connection">No internet connection.</string>
 
+    <!-- Error message when earthquakes could not be loaded [CHAR LIMIT=NONE] -->
+    <string name="load_failed">Couldn\'t load earthquakes. Pull down to try again.</string>
+
+    <!-- Error message when an earthquake's web page can't be opened [CHAR LIMIT=NONE] -->
+    <string name="cannot_open_details">Can\'t open the details page.</string>
+
+    <!-- Refresh Menu Item [CHAR LIMIT=NONE] -->
+    <string name="refresh_menu_item">Refresh</string>
+
     <!-- Settings Menu Item [CHAR LIMIT=NONE] -->
     <string name="settings_menu_item">Settings</string>
     <!-- Settings Activity Title [CHAR LIMIT=NONE] -->
@@ -36,6 +45,9 @@
     <string name="settings_min_magnitude_label">Minimum Magnitude</string>
     <string name="settings_min_magnitude_key" translatable="false">min_magnitude</string>
     <string name="settings_min_magnitude_default" translatable="false">6</string>
+
+    <!-- Error message for an invalid minimum magnitude [CHAR LIMIT=NONE] -->
+    <string name="invalid_min_magnitude">Enter a number from 0 to 10, such as 5.5.</string>
 
     <!-- Strings For Order-By Preference [CHAR LIMIT=30] -->
     <string name="settings_order_by_label">Order By</string>
